@@ -123,6 +123,17 @@ test('espanhol neutro nas páginas /es/', pular, () => {
   }
 });
 
+/* O Cloudflare esconde e-mail da página e troca o link por /cdn-cgi/l/email-protection,
+   que só abre com JavaScript. O Google rastreia esse endereço, recebe 404 e o lista
+   no Search Console. Entre <!--email_off--> e <!--/email_off--> o Cloudflare não mexe. */
+test('e-mail na página fica fora da ofuscação do Cloudflare', pular, () => {
+  for(const arquivo of htmls(DIST)){
+    const fora = readFileSync(arquivo, 'utf8').replace(/<!--email_off-->[\s\S]*?<!--\/email_off-->/g, '');
+    const achado = fora.match(/[\w.+-]+@aceblind\.net/);
+    assert.equal(achado, null, `${achado && achado[0]} sem email_off em ${relative(DIST, arquivo)}`);
+  }
+});
+
 test('sitemap lista exatamente as páginas do site', pular, () => {
   const xml = readFileSync(join(DIST, 'sitemap.xml'), 'utf8');
   const urls = [...xml.matchAll(/<loc>([^<]+)<\/loc>/g)].map(m => m[1]).sort();
