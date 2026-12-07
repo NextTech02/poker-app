@@ -3,7 +3,8 @@
  * quando o navegador não deixa guardar.
  */
 import {
-  capituloEm, gravarProgresso, lerProgresso, pontoDeRetomada, situacaoDoVideo, videosEmAndamento, zerarPosicao,
+  capituloEm, doServidor, gravarProgresso, juntarProgresso, lerProgresso, paraOServidor, pontoDeRetomada,
+  situacaoDoVideo, videosEmAndamento, zerarPosicao,
 } from './progressoDosVideos';
 
 const ponto = (posicao, duracao = 100, extra = {}) => ({ posicao, duracao, idioma: 'pt-BR', ...extra });
@@ -76,4 +77,69 @@ it('storage bloqueado ou corrompido não quebra', () => {
   const trava = jest.spyOn(Storage.prototype, 'setItem').mockImplementation(() => { throw new Error('cheio'); });
   expect(gravarProgresso('ana', 'bar', ponto(40)).bar.posicao).toBe(40);
   trava.mockRestore();
+});
+
+it('recomeçar também atualiza a hora, para valer sobre o ponto de outro aparelho', () => {
+  gravarProgresso('ana', 'bar', ponto(30));
+  const antes = lerProgresso('ana').bar.em;
+  const agora = jest.spyOn(Date, 'now').mockReturnValue(antes + 5000);
+  zerarPosicao('ana', 'bar');
+  expect(lerProgresso('ana').bar.em).toBe(antes + 5000);
+  agora.mockRestore();
+});
+
+describe('juntar com a conta', () => {
+  const daConta = (video_id, position, updated_at, extra = {}) => ({
+    video_id, position, duration: 100, language: 'pt-BR', completed: false, updated_at, ...extra,
+  });
+  const aqui = (posicao, em, extra = {}) => ({ posicao, duracao: 100, idioma: 'pt-BR', concluido: false, em, ...extra });
+
+  it('vale o ponto da conta quando outro aparelho parou depois', () => {
+    const { progresso, paraEnviar } = juntarProgresso({ bar: aqui(20, 1000) }, [daConta('bar', 70, 2000)]);
+    expect(progresso.bar).toMatchObject({ posicao: 70, em: 2000 });
+    expect(paraEnviar).toEqual([]);
+  });
+
+  it('vale o deste navegador quando ele parou depois, e ele vai para a conta', () => {
+    const { progresso, paraEnviar } = juntarProgresso({ bar: aqui(80, 3000) }, [daConta('bar', 70, 2000)]);
+    expect(progresso.bar).toMatchObject({ posicao: 80, em: 3000 });
+    expect(paraEnviar).toEqual(['bar']);
+  });
+
+  it('o que só a conta tem entra; o que só o navegador tem vai para a conta', () => {
+    const { progresso, paraEnviar } = juntarProgresso({ caixa: aqui(40, 1000) }, [daConta('bar', 70, 2000)]);
+    expect(Object.keys(progresso).sort()).toEqual(['bar', 'caixa']);
+    expect(paraEnviar).toEqual(['caixa']);
+  });
+
+  it('assistido de qualquer lado fica, e a conta fica sabendo', () => {
+    const local = { bar: aqui(0, 1000, { concluido: true }), caixa: aqui(15, 1000) };
+    const remoto = [daConta('bar', 30, 2000), daConta('caixa', 0, 500, { completed: true })];
+    const { progresso, paraEnviar } = juntarProgresso(local, remoto);
+    expect(progresso.bar).toMatchObject({ posicao: 30, concluido: true });
+    expect(progresso.caixa).toMatchObject({ posicao: 15, concluido: true });
+    expect(paraEnviar.sort()).toEqual(['bar', 'caixa']);
+  });
+
+  it('igual dos dois lados não manda nada', () => {
+    const { paraEnviar } = juntarProgresso({ bar: aqui(70, 2000) }, [daConta('bar', 70, 2000)]);
+    expect(paraEnviar).toEqual([]);
+  });
+
+  it('resposta estranha da conta não apaga o que o navegador tem', () => {
+    expect(juntarProgresso({ bar: aqui(40, 1) }, null).progresso.bar.posicao).toBe(40);
+    expect(juntarProgresso({ bar: aqui(40, 1) }, [{}, null]).progresso.bar.posicao).toBe(40);
+  });
+
+  it('o formato da conta vai e volta sem perder nada', () => {
+    const registro = aqui(125, 1700000000000, { concluido: true, idioma: 'es-ES', duracao: 599.6 });
+    expect(paraOServidor('bar', registro)).toEqual({
+      video_id: 'bar', position: 125, duration: 600, language: 'es-ES', completed: true, updated_at: 1700000000000,
+    });
+    expect(doServidor(paraOServidor('bar', registro))).toEqual({ ...registro, duracao: 600 });
+  });
+
+  it('ponto quebrado não vai como número inválido', () => {
+    expect(paraOServidor('bar', { posicao: NaN, duracao: Infinity, em: 5 })).toMatchObject({ position: 0, duration: 0 });
+  });
 });

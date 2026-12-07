@@ -15,7 +15,7 @@ from app.database.memo import abrir as abrir_memo, fechar as fechar_memo
 
 logger = logging.getLogger("uvicorn.error")
 from app.routers import tournaments, tournament_days, transactions, reports, dashboard, players, tournament_players, stages, tables, allocations, rankings, cash_register, blinds, prize_allocations, blind_templates, sponsors, player_credits, satellite_tickets, staff, cashboxes, chip_consignments, sync, public_tv, public_consent, organizations, loyalty, expenses, leads, activity_logs, knockouts, teams
-from app.routers import cash_game, mfa, bar, auth_public, house_credit, table_clock, ranking_pontos
+from app.routers import cash_game, mfa, bar, auth_public, house_credit, table_clock, ranking_pontos, support_videos
 
 # Defense-in-depth: block sangi-only users from financial/admin routers at the
 # API level (the frontend already hides these screens). Non-sangi roles and
@@ -219,6 +219,9 @@ app.include_router(chip_consignments.router, dependencies=[Depends(require_modul
 # nenhuma de propósito — barrar alguém aqui seria impedi-lo de proteger a
 # própria conta, ou de recuperá-la depois de perder o aparelho.
 app.include_router(mfa.router)
+# Vídeos de suporte: cada pessoa guarda onde parou. Sem permissão nem módulo,
+# como a tela de Suporte — e cada um só vê o próprio progresso (RLS).
+app.include_router(support_videos.router)
 app.include_router(sync.router)
 app.include_router(public_tv.router)
 # Resposta do jogador ao pedido de contatos (LGPD): pública, pelo token do e-mail.

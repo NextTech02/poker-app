@@ -59,7 +59,9 @@ api.interceptors.request.use((config) => {
 
 // Endpoints voláteis/ruidosos: não vale cachear (mudam a cada segundo ou têm
 // lógica offline própria).
-const NO_CACHE = ['/timer/', '/health', '/sync/', '/broadcast-code', '/activity-logs'];
+// `/support/video-progress`: o navegador já guarda o próprio ponto; servir uma
+// cópia velha da conta quando a rede cai só atrapalharia a junção.
+const NO_CACHE = ['/timer/', '/health', '/sync/', '/broadcast-code', '/activity-logs', '/support/video-progress'];
 
 const isNetworkError = (error) =>
   !error?.response &&
