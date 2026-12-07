@@ -56,9 +56,12 @@ class FakeQuery:
         self._payload = payload
         return self
 
-    def upsert(self, payload, *a, **k):
+    def upsert(self, payload, *a, on_conflict=None, **k):
         self._op = "upsert"
         self._payload = payload
+        # Como no PostgREST: com `on_conflict`, a linha existente e a que tem as
+        # mesmas colunas da chave; sem ele, a de mesmo `id`.
+        self._conflito = [c.strip() for c in on_conflict.split(",")] if on_conflict else ["id"]
         return self
 
     def delete(self):
@@ -322,7 +325,11 @@ class FakeQuery:
             items = self._payload if isinstance(self._payload, list) else [self._payload]
             out = []
             for it in items:
-                existente = next((r for r in self._rows if r.get("id") == it.get("id")), None)
+                chave = self._conflito
+                existente = next(
+                    (r for r in self._rows if all(r.get(c) == it.get(c) for c in chave)),
+                    None,
+                )
                 if existente:
                     existente.update(it)
                     out.append(existente)

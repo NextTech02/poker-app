@@ -3,6 +3,9 @@
  *
  * Fica neste navegador, separado por usuário: no clube, o mesmo computador do
  * caixa passa de mão em mão, e o progresso de um não pode aparecer para o outro.
+ * É o registro imediato (o player grava a cada 3 s). A cópia que acompanha a
+ * pessoa em outro aparelho fica na conta (`progressoNaConta.js`), e
+ * `juntarProgresso` decide quem vale quando os dois discordam.
  *
  * Modo anônimo / storage bloqueado não pode derrubar a tela de ajuda: tudo em
  * try/catch, e sem storage os vídeos só começam do início.
@@ -58,15 +61,83 @@ export const gravarProgresso = (usuario, idDoVideo, { posicao, duracao, idioma, 
   return novo;
 };
 
-/** Começar do zero, sem perder o "assistido". */
+/**
+ * Começar do zero, sem perder o "assistido". A hora muda junto: é ela que diz
+ * ao outro aparelho que o "do início" é mais novo que o ponto que ele tinha.
+ */
 export const zerarPosicao = (usuario, idDoVideo) => {
   const atual = lerProgresso(usuario);
   if (!atual[idDoVideo]) return atual;
-  const novo = { ...atual, [idDoVideo]: { ...atual[idDoVideo], posicao: 0 } };
+  const novo = { ...atual, [idDoVideo]: { ...atual[idDoVideo], posicao: 0, em: Date.now() } };
   try {
     window.localStorage.setItem(chave(usuario), JSON.stringify(novo));
   } catch (_) { /* idem */ }
   return novo;
+};
+
+/** Troca tudo o que está guardado deste usuário (depois de juntar com a conta). */
+export const substituirProgresso = (usuario, progresso) => {
+  try {
+    window.localStorage.setItem(chave(usuario), JSON.stringify(progresso));
+  } catch (_) { /* idem */ }
+  return progresso;
+};
+
+/** Um registro como a conta devolve (`/support/video-progress`) → como a tela guarda. */
+export const doServidor = (item) => ({
+  posicao: Number(item?.position) || 0,
+  duracao: Number(item?.duration) || 0,
+  idioma: item?.language || undefined,
+  concluido: Boolean(item?.completed),
+  em: Number(item?.updated_at) || 0,
+});
+
+/** Mesmo teto do servidor: um número fora dele faria o lote inteiro ser recusado. */
+const MAXIMO_DE_SEGUNDOS = 86400;
+const segundosValidos = (valor, arredondar) => {
+  const n = Number(valor);
+  return Number.isFinite(n) ? Math.min(MAXIMO_DE_SEGUNDOS, Math.max(0, arredondar(n))) : 0;
+};
+
+/** Um registro da tela → como a conta recebe. */
+export const paraOServidor = (idDoVideo, registro) => ({
+  video_id: idDoVideo,
+  position: segundosValidos(registro?.posicao, Math.floor),
+  duration: segundosValidos(registro?.duracao, Math.round),
+  language: registro?.idioma || null,
+  completed: Boolean(registro?.concluido),
+  updated_at: Number(registro?.em) || Date.now(),
+});
+
+/**
+ * Junta o que está neste navegador com o que está na conta. Mesma regra do
+ * servidor: vale o ponto de quem parou por último, e o "assistido" de qualquer
+ * um dos lados fica.
+ *
+ * Devolve também `paraEnviar`: os vídeos em que este navegador sabe algo que a
+ * conta ainda não sabe (o ponto do último minuto antes de fechar a aba, ou tudo
+ * o que foi visto antes de existir a conta).
+ */
+export const juntarProgresso = (local, remoto) => {
+  const daConta = {};
+  (Array.isArray(remoto) ? remoto : []).forEach((item) => {
+    if (item?.video_id) daConta[item.video_id] = doServidor(item);
+  });
+  const progresso = { ...(local || {}) };
+  Object.entries(daConta).forEach(([id, conta]) => {
+    const aqui = progresso[id];
+    const assistido = conta.concluido || Boolean(aqui?.concluido);
+    progresso[id] = !aqui || conta.em > (Number(aqui.em) || 0)
+      ? { ...conta, concluido: assistido }
+      : { ...aqui, concluido: assistido };
+  });
+  const paraEnviar = Object.keys(progresso).filter((id) => {
+    const conta = daConta[id];
+    const junto = progresso[id];
+    if (!conta) return true;
+    return (Number(junto.em) || 0) > conta.em || (junto.concluido && !conta.concluido);
+  });
+  return { progresso, paraEnviar };
 };
 
 /**

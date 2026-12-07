@@ -16,6 +16,7 @@ import {
   videosEmAndamento,
   zerarPosicao,
 } from '../utils/progressoDosVideos';
+import { enviarRegistro, sincronizarProgresso } from '../utils/progressoNaConta';
 import {
   arquivosDoVideo,
   carregarCatalogo,
@@ -30,6 +31,13 @@ import './Suporte.css';
 const TIPO_TREINAMENTO = 'treinamento';
 /** De quanto em quanto tempo o ponto é guardado com o vídeo tocando. */
 const INTERVALO_DE_GRAVACAO_MS = 3000;
+/**
+ * E de quanto em quanto ele vai para a conta. Pausar, fechar, terminar e trocar
+ * de aba mandam na hora; isto cobre quem deixa tocar e fecha o navegador.
+ */
+const INTERVALO_DE_ENVIO_MS = 30000;
+/** Quanto o link direto espera a conta dizer onde a pessoa parou em outro aparelho. */
+const ESPERA_MAXIMA_DA_CONTA_MS = 2500;
 const MAXIMO_EM_ANDAMENTO = 4;
 
 const CartaoDeVideo = ({ video, idioma, destaque, registro, aoAbrir }) => {
@@ -75,7 +83,9 @@ const CartaoDeVideo = ({ video, idioma, destaque, registro, aoAbrir }) => {
 
 /**
  * O vídeo aberto. Retoma de onde a pessoa parou e guarda o ponto enquanto toca,
- * ao pausar e ao sair por qualquer caminho (X, Esc, voltar do navegador).
+ * ao pausar e ao sair por qualquer caminho (X, Esc, voltar do navegador, trocar
+ * de aba). O navegador guarda a cada 3 s; a conta recebe a cada 30 s e em cada
+ * uma dessas paradas.
  */
 const PlayerDeVideo = ({ video, idioma, usuario, aoMudarProgresso, aoFechar }) => {
   const { t } = useTranslation();
@@ -88,6 +98,8 @@ const PlayerDeVideo = ({ video, idioma, usuario, aoMudarProgresso, aoFechar }) =
   const elemento = useRef(null);
   const ponto = useRef(null);
   const gravadoEm = useRef(0);
+  const enviadoEm = useRef(Date.now());
+  const ultimoEnviado = useRef(null);
   // Arrastar a barra de tempo e soltar fora do player vira um clique no fundo.
   const apertouNoFundo = useRef(false);
   const [capituloAtual, setCapituloAtual] = useState(-1);
@@ -100,9 +112,19 @@ const PlayerDeVideo = ({ video, idioma, usuario, aoMudarProgresso, aoFechar }) =
     gravadoEm.current = Date.now();
     return gravarProgresso(usuario, video.id, { ...ponto.current, idioma: idiomaReal, ...extra });
   };
+  // Manda à conta o registro deste vídeo, se ele mudou desde o último envio.
+  const enviar = (progresso) => {
+    const registro = progresso?.[video.id];
+    if (!registro || registro.em === ultimoEnviado.current) return;
+    ultimoEnviado.current = registro.em;
+    enviadoEm.current = Date.now();
+    enviarRegistro(video.id, registro);
+  };
   const guardarEMostrar = (extra) => {
     const novo = guardar(extra);
-    if (novo) aoMudarProgresso(novo);
+    if (!novo) return;
+    aoMudarProgresso(novo);
+    enviar(novo);
   };
 
   // Ao desmontar o <video> já saiu da tela; por isso o ponto fica num ref. O
@@ -110,6 +132,15 @@ const PlayerDeVideo = ({ video, idioma, usuario, aoMudarProgresso, aoFechar }) =
   const aoSair = useRef(guardarEMostrar);
   aoSair.current = guardarEMostrar;
   useEffect(() => () => aoSair.current(), []);
+  // Trocar de aba, minimizar ou bloquear o celular: a página ainda está viva,
+  // então o envio sai. Fechar a aba com o vídeo tocando também passa por aqui.
+  useEffect(() => {
+    const aoEsconder = () => {
+      if (document.visibilityState === 'hidden') aoSair.current();
+    };
+    document.addEventListener('visibilitychange', aoEsconder);
+    return () => document.removeEventListener('visibilitychange', aoEsconder);
+  }, []);
 
   const aoCarregar = (e) => {
     const inicio = pontoDeRetomada(lerProgresso(usuario)[video.id], idiomaReal, e.currentTarget.duration);
@@ -122,7 +153,9 @@ const PlayerDeVideo = ({ video, idioma, usuario, aoMudarProgresso, aoFechar }) =
     const { currentTime, duration } = e.currentTarget;
     ponto.current = { posicao: currentTime, duracao: duration };
     if (capitulos.length > 0) setCapituloAtual(capituloEm(capitulos, currentTime));
-    if (Date.now() - gravadoEm.current >= INTERVALO_DE_GRAVACAO_MS) guardar();
+    if (Date.now() - gravadoEm.current < INTERVALO_DE_GRAVACAO_MS) return;
+    const novo = guardar();
+    if (novo && Date.now() - enviadoEm.current >= INTERVALO_DE_ENVIO_MS) enviar(novo);
   };
   const aoTerminar = () => {
     guardarEMostrar({ terminou: true });
@@ -139,7 +172,9 @@ const PlayerDeVideo = ({ video, idioma, usuario, aoMudarProgresso, aoFechar }) =
   const doInicio = () => {
     setRetomouEm(0);
     ponto.current = null;
-    aoMudarProgresso(zerarPosicao(usuario, video.id));
+    const novo = zerarPosicao(usuario, video.id);
+    aoMudarProgresso(novo);
+    enviar(novo);
     irPara(0);
   };
   const tentarDeNovo = () => {
@@ -249,7 +284,33 @@ const Suporte = () => {
   const { user } = useAuth();
   const usuario = user?.id;
   const [progresso, setProgresso] = useState({});
-  useEffect(() => { setProgresso(lerProgresso(usuario)); }, [usuario]);
+  // O link direto (`?video=`) só abre o player depois de saber onde a pessoa
+  // parou em outro aparelho; senão ele começaria do zero e, 30 s depois,
+  // mandaria esse zero para a conta. Se a conta demora, abre assim mesmo.
+  // Só vai de false para true: o usuário que chega depois (a tela abre sem ele
+  // offline) não pode fechar e reabrir um player que já está tocando.
+  const [contaConsultada, setContaConsultada] = useState(false);
+  useEffect(() => {
+    setProgresso(lerProgresso(usuario));
+    if (!usuario) {
+      setContaConsultada(true);
+      return undefined;
+    }
+    let ativo = true;
+    const desistir = setTimeout(() => setContaConsultada(true), ESPERA_MAXIMA_DA_CONTA_MS);
+    sincronizarProgresso(usuario)
+      .catch(() => null)
+      .then((junto) => {
+        if (!ativo) return;
+        if (junto) setProgresso(junto);
+        clearTimeout(desistir);
+        setContaConsultada(true);
+      });
+    return () => {
+      ativo = false;
+      clearTimeout(desistir);
+    };
+  }, [usuario]);
 
   useEffect(() => {
     let ativo = true;
@@ -391,7 +452,7 @@ const Suporte = () => {
           </section>
         )}
 
-        {aberto && (
+        {aberto && contaConsultada && (
           <PlayerDeVideo
             key={`${aberto.id}-${idiomaDoVideo(aberto, idioma)}`}
             video={aberto}

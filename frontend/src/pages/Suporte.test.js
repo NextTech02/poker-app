@@ -6,6 +6,7 @@ import { fireEvent, render, screen, waitFor, within } from '@testing-library/rea
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router-dom';
 import Suporte from './Suporte';
+import api from '../config/api';
 import { carregarCatalogo } from '../utils/suporte';
 
 jest.mock('../components/Sidebar', () => () => <div data-testid="sidebar" />);
@@ -21,6 +22,7 @@ jest.mock('../utils/suporte', () => ({
   }),
 }));
 jest.mock('../config/supabase', () => ({ supabase: {} }));
+jest.mock('../config/api', () => ({ __esModule: true, default: { get: jest.fn(), put: jest.fn() } }));
 jest.mock('../contexts/AuthContext', () => ({ useAuth: () => ({ user: { id: 'ana' } }) }));
 
 let mockIdioma = 'pt-BR';
@@ -55,6 +57,10 @@ beforeEach(() => {
   window.localStorage.clear();
   carregarCatalogo.mockReset();
   carregarCatalogo.mockResolvedValue(CATALOGO);
+  api.get.mockReset();
+  api.get.mockResolvedValue({ data: [] });
+  api.put.mockReset();
+  api.put.mockResolvedValue({ data: { saved: 1 } });
 });
 
 it('sem catálogo publicado, avisa que os vídeos estão a caminho', async () => {
@@ -208,6 +214,105 @@ describe('onde parou', () => {
     fireEvent.ended(video);
     expect(JSON.parse(window.localStorage.getItem(CHAVE))['caixa-venda']).toMatchObject({ posicao: 0, concluido: true });
     expect(screen.getByText('Assistido')).toBeInTheDocument();
+  });
+
+  describe('na conta, para continuar em outro aparelho', () => {
+    const ROTA = '/support/video-progress';
+    const naConta = (video_id, position, extra = {}) => ({
+      video_id, position, duration: 92, language: 'pt-BR', completed: false, updated_at: Date.now(), ...extra,
+    });
+    const enviados = () => api.put.mock.calls.flatMap(([, corpo]) => corpo.items);
+
+    it('o ponto de outro aparelho aparece no cartão e o player retoma dele', async () => {
+      api.get.mockResolvedValue({ data: [naConta('caixa-venda', 50)] });
+      abrirTela('/suporte?video=caixa-venda');
+      await screen.findByRole('dialog');
+      expect(screen.getAllByText('Você parou em 0:50').length).toBeGreaterThan(0);
+      const video = document.querySelector('video');
+      medir(video, { tempo: 0, duracao: 92 });
+      fireEvent.loadedMetadata(video);
+      expect(video.currentTime).toBe(50);
+      expect(api.get).toHaveBeenCalledWith(ROTA, { _silentError: true });
+    });
+
+    it('pausar manda o ponto para a conta, sem aviso de erro', async () => {
+      abrirTela('/suporte?video=caixa-venda');
+      await screen.findByRole('dialog');
+      const video = document.querySelector('video');
+      medir(video, { tempo: 31, duracao: 92 });
+      fireEvent.timeUpdate(video);
+      expect(api.put).not.toHaveBeenCalled();
+
+      fireEvent.pause(video);
+      expect(api.put).toHaveBeenCalledTimes(1);
+      expect(api.put).toHaveBeenCalledWith(ROTA, {
+        items: [expect.objectContaining({ video_id: 'caixa-venda', position: 31, duration: 92, completed: false })],
+      }, { _silentError: true });
+    });
+
+    it('tocando sem parar, manda de 30 em 30 segundos', async () => {
+      let agora = 1_000_000;
+      const relogio = jest.spyOn(Date, 'now').mockImplementation(() => agora);
+      abrirTela('/suporte?video=caixa-venda');
+      await screen.findByRole('dialog');
+      const video = document.querySelector('video');
+      medir(video, { tempo: 10, duracao: 92 });
+      fireEvent.timeUpdate(video);
+      agora += 15_000;
+      video.currentTime = 25;
+      fireEvent.timeUpdate(video);
+      expect(api.put).not.toHaveBeenCalled();
+
+      agora += 16_000;
+      video.currentTime = 41;
+      fireEvent.timeUpdate(video);
+      expect(enviados()).toEqual([expect.objectContaining({ position: 41, updated_at: agora })]);
+      relogio.mockRestore();
+    });
+
+    it('começar do início manda o zero para a conta', async () => {
+      api.get.mockResolvedValue({ data: [naConta('caixa-venda', 40)] });
+      const tocar = jest.spyOn(HTMLMediaElement.prototype, 'play').mockResolvedValue();
+      const usuario = userEvent.setup();
+      abrirTela('/suporte?video=caixa-venda');
+      await screen.findByRole('dialog');
+      const video = document.querySelector('video');
+      medir(video, { tempo: 0, duracao: 92 });
+      fireEvent.loadedMetadata(video);
+
+      await usuario.click(screen.getByRole('button', { name: 'Começar do início' }));
+      expect(enviados()).toEqual([expect.objectContaining({ video_id: 'caixa-venda', position: 0 })]);
+      tocar.mockRestore();
+    });
+
+    it('o link direto espera a conta antes de abrir o player', async () => {
+      let responder;
+      api.get.mockReturnValue(new Promise((r) => { responder = r; }));
+      abrirTela('/suporte?video=caixa-venda');
+      await screen.findByText('Registrar venda');
+      expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+
+      responder({ data: [naConta('caixa-venda', 60)] });
+      await screen.findByRole('dialog');
+      const video = document.querySelector('video');
+      medir(video, { tempo: 0, duracao: 92 });
+      fireEvent.loadedMetadata(video);
+      expect(video.currentTime).toBe(60);
+    });
+
+    it('conta que não responde não prende o player', async () => {
+      api.get.mockReturnValue(new Promise(() => {}));
+      abrirTela('/suporte?video=caixa-venda');
+      expect(await screen.findByRole('dialog', {}, { timeout: 4000 })).toBeInTheDocument();
+    });
+
+    it('conta fora do ar: a tela segue com o que está no navegador', async () => {
+      parado('caixa-venda', 40);
+      api.get.mockRejectedValue(new Error('Network Error'));
+      abrirTela('/suporte?video=caixa-venda');
+      await screen.findByRole('dialog');
+      expect(screen.getAllByText('Você parou em 0:40').length).toBeGreaterThan(0);
+    });
   });
 
   it('destaca o capítulo em que o treinamento está', async () => {
