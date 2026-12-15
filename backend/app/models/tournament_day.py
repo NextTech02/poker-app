@@ -278,6 +278,8 @@ class TournamentDayUpdate(BaseModel):
     broadcast_show_guaranteed: Optional[bool] = None
     # Tamanho do título em %, separado da fonte geral.
     broadcast_title_size: Optional[int] = Field(None, ge=50, le=300)
+    # Animação do nome no telão: none, shine (brilho), wave (onda), glow (halo).
+    broadcast_title_animation: Optional[str] = Field(None, pattern="^(none|shine|wave|glow)$")
 
     @field_validator(
         "broadcast_bg_image_url", "broadcast_club_logo_url",
@@ -342,6 +344,10 @@ class TournamentDay(TournamentDayBase):
     broadcast_show_guaranteed: bool = False
     # Tamanho do título em % (50–300), multiplicado pela fonte geral.
     broadcast_title_size: int = 100
+    # Animação do nome (pedido de cliente, 2026-12): nasce sem animação. Só
+    # resposta e update; sem a migração a linha não traz o campo e vale 'none'.
+    # Optional porque um NULL gravado à mão não pode derrubar a leitura do dia.
+    broadcast_title_animation: Optional[str] = "none"
 
     class Config:
         from_attributes = True

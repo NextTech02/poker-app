@@ -11,7 +11,7 @@ import TvScreen from '../components/broadcast/TvScreen';
 import TvAvisoEliminacao from '../components/broadcast/TvAvisoEliminacao';
 import { DURACAO_DO_AVISO_MS } from '../hooks/useAvisoDeEliminacao';
 import { TV_DEFAULT_SETTINGS } from '../components/broadcast/tvDefaults';
-import { buildTvSettings } from '../components/broadcast/tvModel';
+import { buildTvSettings, titleAnimationOf } from '../components/broadcast/tvModel';
 import { resolveBackground } from '../components/broadcast/tvBackgrounds';
 import { sampleModel } from '../components/broadcast/tvSampleData';
 import BackgroundGallery from '../components/broadcast/BackgroundGallery';
@@ -191,6 +191,7 @@ const BroadcastSettings = () => {
           broadcast_display_name:          d.broadcast_display_name          || '',
           broadcast_font_size:             d.broadcast_font_size             || 100,
           broadcast_title_size:            d.broadcast_title_size            || 100,
+          broadcast_title_animation:       titleAnimationOf(d.broadcast_title_animation),
           broadcast_prize_size:            d.broadcast_prize_size            || 100,
           broadcast_prizepool_label_color: d.broadcast_prizepool_label_color || DEFAULT_SETTINGS.broadcast_prizepool_label_color,
           broadcast_prizepool_value_color: d.broadcast_prizepool_value_color || DEFAULT_SETTINGS.broadcast_prizepool_value_color,
@@ -440,6 +441,24 @@ const BroadcastSettings = () => {
                   settings={settings} onChange={set}
                 />
                 <span className="bs-hint">{t('broadcastSettings.displayNameSizeHint', 'Só o título do telão (este nome ou, se vazio, o nome do torneio e do dia). Não mexe no resto da fonte.')}</span>
+              </div>
+
+              {/* Animação do nome (pedido de cliente, 2026-12): a prévia ao
+                  lado já mostra o efeito escolhido. */}
+              <div className="bs-field-full" style={{ marginTop: '0.5rem' }}>
+                <label className="bs-label" htmlFor="title-animation">{t('broadcastSettings.titleAnimation', 'Animação do nome')}</label>
+                <select
+                  id="title-animation"
+                  className="bs-input"
+                  value={settings.broadcast_title_animation}
+                  onChange={(e) => set('broadcast_title_animation', e.target.value)}
+                >
+                  <option value="none">{t('broadcastSettings.titleAnimationNone', 'Sem animação')}</option>
+                  <option value="shine">{t('broadcastSettings.titleAnimationShine', 'Brilho que percorre as letras')}</option>
+                  <option value="wave">{t('broadcastSettings.titleAnimationWave', 'Onda nas letras')}</option>
+                  <option value="glow">{t('broadcastSettings.titleAnimationGlow', 'Halo pulsante')}</option>
+                </select>
+                <span className="bs-hint">{t('broadcastSettings.titleAnimationHint', 'Vale para o nome do torneio e do dia ou para o nome de exibição. Veja o efeito na prévia.')}</span>
               </div>
 
               <div className="bs-row-2">

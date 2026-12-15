@@ -6,7 +6,7 @@
  * modelo com dados de amostra, e a lógica do ramo LEGADO (torneio sem dia,
  * contagem local) fica testável sem renderizar nada.
  */
-import { TV_DEFAULT_SETTINGS, TV_COLOR_KEYS } from './tvDefaults';
+import { TV_DEFAULT_SETTINGS, TV_COLOR_KEYS, TV_TITLE_ANIMATIONS } from './tvDefaults';
 import { nivelExibido } from '../../utils/nivelExibido';
 import { revezamentoDaEquipe } from '../../utils/equipes';
 
@@ -104,6 +104,9 @@ const color = (source, key) => source?.[key] || TV_DEFAULT_SETTINGS[key];
 const on = (source, key) => source?.[key] !== false;   // nulo no banco = ligado
 const num = (source, key) => source?.[key] ?? TV_DEFAULT_SETTINGS[key];
 
+/** Animação do nome do telão: só os valores conhecidos; o resto vira 'none'. */
+export const titleAnimationOf = (value) => (TV_TITLE_ANIMATIONS.includes(value) ? value : 'none');
+
 /**
  * Configurações do telão a partir da linha do dia (ou do torneio, no ramo
  * legado). Mesma semântica de sempre: campo nulo mantém o elemento LIGADO
@@ -123,6 +126,8 @@ export const buildTvSettings = (source, { fontSizeOverride = null } = {}) => {
     fontSize: fontSizeOverride ?? (s.broadcast_font_size || 100),
     // Título em separado: fração sobre o tamanho base, além da fonte geral.
     titleScale: (s.broadcast_title_size || 100) / 100,
+    // Animação do nome: valor desconhecido (ou coluna ainda sem migração) = parado.
+    titleAnimation: titleAnimationOf(s.broadcast_title_animation),
     prizeScale: (s.broadcast_prize_size || 100) / 100,
     prizepoolScale: (s.broadcast_prizepool_size || 100) / 100,
     showLogo: on(s, 'broadcast_show_logo'),

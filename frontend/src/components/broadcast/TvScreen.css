@@ -189,6 +189,42 @@
   color: var(--tv-c-title, var(--tv-accent));
 }
 
+/* ── Animação do nome (`broadcast_title_animation`) ───────────────────────
+   Regras para o navegador velho da TV (ver .tv-title-text):
+   - nada de `background-clip: text` nem máscara: se o navegador falhar
+     nelas, o NOME SOME. Só `text-shadow`, `transform` e opacidade, que no
+     pior caso apenas não animam;
+   - nada de `var()` dentro de @keyframes (suporte irregular nos Chromium
+     antigos): o halo usa `currentColor`, então cada pedaço brilha na própria
+     cor (nome branco, dia dourado, nome de exibição na cor do título);
+   - o atraso de cada letra vem inline do componente (`animation-delay`). */
+.tv-title-letter {
+  display: inline-block;
+}
+
+/* Brilho: um ponto de luz percorre as letras e some; repete a cada 6 s. */
+.tv-title-text--shine .tv-title-letter {
+  animation: tv-title-shine 6s ease-in-out infinite;
+}
+
+/* Onda: as letras sobem uma depois da outra; repete a cada 5 s. */
+.tv-title-text--wave .tv-title-letter {
+  animation: tv-title-wave 5s ease-in-out infinite;
+}
+
+/* Halo: o nome inteiro "respira". O dia tem animação própria para o halo
+   sair na cor DELE (currentColor herdado do h1 seria branco em navegador
+   velho). */
+.tv-title-text--glow,
+.tv-title-text--glow .tv-title-day {
+  animation: tv-title-glow 3.2s ease-in-out infinite;
+}
+
+/* O " - " escondido não pode herdar o halo do título e aparecer. */
+.tv-title-sep {
+  text-shadow: none;
+}
+
 .tv-club-logo {
   --club-logo-scale: 1;
   display: flex;
@@ -1073,7 +1109,28 @@
   50%      { opacity: 0.35; }
 }
 
+/* Nome do torneio. Cada letra passa ~0,6 s no efeito e fica parada o resto
+   do ciclo; o atraso entre letras faz o efeito andar pelo nome. */
+@keyframes tv-title-shine {
+  0%, 10%, 100% { text-shadow: 0 0 0 transparent, 0 0 0 transparent; transform: scale(1); }
+  5%            { text-shadow: 0 0 0.08em currentColor, 0 0 0.35em currentColor; transform: scale(1.08); }
+}
+
+@keyframes tv-title-wave {
+  0%, 12%, 100% { transform: translateY(0); }
+  6%            { transform: translateY(-0.14em); }
+}
+
+@keyframes tv-title-glow {
+  0%, 100% { text-shadow: 0 0 0 transparent, 0 0 0 transparent; }
+  50%      { text-shadow: 0 0 0.06em currentColor, 0 0 0.4em currentColor; }
+}
+
 @media (prefers-reduced-motion: reduce) {
+  .tv-title-text--shine .tv-title-letter,
+  .tv-title-text--wave .tv-title-letter,
+  .tv-title-text--glow,
+  .tv-title-text--glow .tv-title-day { animation: none; }
   .tv-ring-progress { transition: none; animation: none; }
   .tv-prizes-track.scrolling,
   .tv-prizes-sidebar-list.scrolling { animation-duration: 120s; }

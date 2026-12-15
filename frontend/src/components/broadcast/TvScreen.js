@@ -50,8 +50,42 @@ const placeText = (prize, L) => (
 
 // ── Cabeçalho ───────────────────────────────────────────────────────────────
 
+// Animação do nome (pedido de cliente, 2026-12). "Brilho" e "onda" andam
+// letra por letra: cada letra é um span com o seu atraso, e o atraso de uma
+// letra para a seguinte é o que faz o efeito correr da esquerda para a
+// direita. "Halo" pulsa o nome inteiro e não precisa separar as letras.
+const LETTER_STEP_S = { shine: 0.07, wave: 0.06 };
+
+/**
+ * Texto → letras animáveis, a partir do índice `start` (o dia continua a
+ * contagem do nome do torneio, para o efeito não recomeçar no meio). Espaço
+ * fica como texto: dentro de um inline-block ele perderia a largura.
+ * O textContent é o mesmo do texto original (leitura e testes).
+ */
+const splitLetters = (text, start, step) => Array.from(String(text ?? '')).map((ch, i) => (
+  ch === ' ' ? ' ' : (
+    <span
+      key={i}
+      className="tv-title-letter"
+      style={{ animationDelay: `${((start + i) * step).toFixed(2)}s` }}
+    >
+      {ch}
+    </span>
+  )
+));
+
 const TvHeader = ({ model, settings }) => {
   const custom = !!settings.displayName;
+  const animation = settings.titleAnimation || 'none';
+  const step = LETTER_STEP_S[animation];
+  const letters = (text, start = 0) => (step ? splitLetters(text, start, step) : text);
+  // O separador " - " conta uma posição: o dia começa logo depois dele.
+  const dayStart = Array.from(String(model.tournamentName ?? '')).length + 1;
+  const titleClass = [
+    'tv-title-text',
+    custom ? 'tv-title-text--custom' : '',
+    animation !== 'none' ? `tv-title-text--${animation}` : '',
+  ].filter(Boolean).join(' ');
   return (
     <header className="tv-header">
       <div className="tv-header-side tv-header-left">
@@ -65,14 +99,14 @@ const TvHeader = ({ model, settings }) => {
         {settings.showTitle && (
           <div className="tv-title">
             <span className="tv-rule" aria-hidden="true" />
-            <h1 className={`tv-title-text${custom ? ' tv-title-text--custom' : ''}`}>
-              {custom ? settings.displayName : (
+            <h1 className={titleClass}>
+              {custom ? letters(settings.displayName) : (
                 <>
-                  <span className="tv-title-main">{model.tournamentName}</span>
+                  <span className="tv-title-main">{letters(model.tournamentName)}</span>
                   {model.dayName && (
                     <>
                       <span className="tv-title-sep"> - </span>
-                      <span className="tv-title-day">{model.dayName}</span>
+                      <span className="tv-title-day">{letters(model.dayName, dayStart)}</span>
                     </>
                   )}
                 </>

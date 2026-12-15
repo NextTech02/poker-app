@@ -62,6 +62,59 @@ describe('cabeçalho', () => {
   });
 });
 
+describe('animação do nome', () => {
+  const titulo = () => document.querySelector('.tv-title-text');
+  const letras = (raiz = document) => Array.from(raiz.querySelectorAll('.tv-title-letter'));
+  const atraso = (el) => parseFloat(el.style.animationDelay);
+
+  it('sem escolha o nome fica parado e inteiro, como sempre foi', () => {
+    montar();
+    expect(titulo().className).toBe('tv-title-text');
+    expect(letras()).toHaveLength(0);
+    expect(document.querySelector('.tv-title-main').textContent).toBe('Main Event');
+  });
+
+  it('brilho: cada letra com o seu atraso, e o dia continua de onde o torneio parou', () => {
+    montar({}, { broadcast_title_animation: 'shine' });
+    expect(titulo()).toHaveClass('tv-title-text--shine');
+    // O texto lido continua o mesmo (espaço não vira letra animada).
+    expect(screen.getByRole('heading')).toHaveTextContent('Main Event - Dia 1A');
+    const doTorneio = letras(document.querySelector('.tv-title-main'));
+    const doDia = letras(document.querySelector('.tv-title-day'));
+    expect(doTorneio).toHaveLength('MainEvent'.length);
+    expect(doDia).toHaveLength('Dia1A'.length);
+    expect(atraso(doTorneio[0])).toBe(0);
+    // "Main Event" ocupa 10 posições e o separador 1: o dia começa na 11ª.
+    expect(atraso(doDia[0])).toBeCloseTo(11 * 0.07);
+    const todos = [...doTorneio, ...doDia].map(atraso);
+    expect(todos).toEqual([...todos].sort((a, b) => a - b));
+    // O " - " escondido nunca é animado.
+    expect(letras(document.querySelector('.tv-title-sep'))).toHaveLength(0);
+  });
+
+  it('onda também vale para o nome de exibição', () => {
+    montar({}, { broadcast_display_name: 'FINAL TABLE', broadcast_title_animation: 'wave' });
+    expect(titulo()).toHaveClass('tv-title-text--custom');
+    expect(titulo()).toHaveClass('tv-title-text--wave');
+    expect(screen.getByRole('heading')).toHaveTextContent('FINAL TABLE');
+    expect(letras()).toHaveLength('FINALTABLE'.length);
+    expect(atraso(letras()[1])).toBeCloseTo(0.06);
+  });
+
+  it('halo pulsa o nome inteiro, sem separar as letras', () => {
+    montar({}, { broadcast_title_animation: 'glow' });
+    expect(titulo()).toHaveClass('tv-title-text--glow');
+    expect(letras()).toHaveLength(0);
+    expect(document.querySelector('.tv-title-main').textContent).toBe('Main Event');
+  });
+
+  it('valor desconhecido não anima nem inventa classe', () => {
+    montar({}, { broadcast_title_animation: 'blink' });
+    expect(titulo().className).toBe('tv-title-text');
+    expect(letras()).toHaveLength(0);
+  });
+});
+
 describe('tiles', () => {
   it('os sete, na ordem do mockup, com os valores formatados', () => {
     montar();
