@@ -54,6 +54,7 @@ const FichasClassificados = lazy(() => import('./pages/FichasClassificados'));
 const TournamentControl = lazy(() => import('./pages/TournamentControl'));
 const TVCode = lazy(() => import('./pages/TVCode'));
 const TvMesas = lazy(() => import('./pages/TvMesas'));
+const TvEquipes = lazy(() => import('./pages/TvEquipes'));
 const ContactConsent = lazy(() => import('./pages/ContactConsent'));
 const SyncConflicts = lazy(() => import('./pages/SyncConflicts'));
 const Organizacoes = lazy(() => import('./pages/Organizacoes'));
@@ -646,6 +647,8 @@ function AppRoutes() {
       <Route path="/tv/:code" element={<TVCode />} />
       {/* Quadro de mesas e assentos pelo mesmo código da TV: público. */}
       <Route path="/tv/:code/mesas" element={<TvMesas />} />
+      {/* Pontuação do torneio por equipes, pelo mesmo código: pública. */}
+      <Route path="/tv/:code/equipes" element={<TvEquipes />} />
       {/* Resposta do jogador ao pedido de contatos (link do e-mail): pública. */}
       <Route path="/consentimento/:token" element={<ContactConsent />} />
       <Route

@@ -91,3 +91,40 @@ class PublicSeating(BaseModel):
     language: str = "pt-BR"
     seats: list[PublicSeat] = []
 
+
+class PublicTeamMember(BaseModel):
+    """Um integrante, como o placar do salão mostra: apelido (ou o nome),
+    capitão, mesa e pontos da Fase 1. Nada de id, documento ou contato."""
+    name: str
+    is_captain: bool = False
+    table_number: Optional[int] = None
+    points: Optional[float] = None
+    # Ainda sentado na Fase 1: os pontos dele só existem quando a mesa acabar
+    # (ou quando ele cair).
+    playing: bool = False
+
+
+class PublicTeam(BaseModel):
+    rank: Optional[int] = None
+    name: str
+    points: float = 0
+    tied: bool = False
+    # Dentro do corte da final (quando a direção já definiu quantas equipes vão).
+    qualified: bool = False
+    members: list[PublicTeamMember] = []
+
+
+class PublicTeamBoard(BaseModel):
+    """Telão de PONTUAÇÃO POR EQUIPES (pedido do NSOP), aberto pelo código de
+    TV de qualquer dia do torneio por equipes. Mesma exceção do quadro de
+    mesas: leva nome de jogador, que o salão já vê nas mesas."""
+    day_id: str                       # o dia do CÓDIGO (fundo e cores do telão)
+    tournament_name: Optional[str] = None
+    stage_name: Optional[str] = None  # o dia da Fase 1, de onde saem os pontos
+    organization_name: Optional[str] = None
+    language: str = "pt-BR"
+    official: bool = False
+    finalists: Optional[int] = None
+    tables_in_play: int = 0
+    teams: list[PublicTeam] = []
+

@@ -47,6 +47,16 @@ it('"Mesas e assentos" abre o quadro de mesas com o mesmo código', async () => 
   await waitFor(() => expect(screen.getByTestId('onde')).toHaveTextContent('/tv/ABC234/mesas'));
 });
 
+it('"Pontuação por equipes" abre o placar das equipes com o mesmo código', async () => {
+  montar();
+  await userEvent.click(screen.getByRole('radio', { name: 'tv.screenTeams' }));
+  expect(screen.getByRole('radio', { name: 'tv.screenTeams' })).toHaveAttribute('aria-checked', 'true');
+  expect(screen.getByRole('heading')).toHaveTextContent('tv.teamsTitle');
+  await userEvent.type(screen.getByPlaceholderText('XXXXXX'), 'abc234');
+  await userEvent.click(screen.getByRole('button', { name: 'tv.enter' }));
+  await waitFor(() => expect(screen.getByTestId('onde')).toHaveTextContent('/tv/ABC234/equipes'));
+});
+
 it('código inválido continua na tela com o aviso', async () => {
   api.get.mockRejectedValue({ response: { status: 404 } });
   montar();

@@ -765,6 +765,8 @@ class TeamService:
                 "members": [{
                     "player_id": str(m["player_id"]),
                     "name": (nomes.get(str(m["player_id"])) or {}).get("name"),
+                    # O placar da TV mostra o apelido quando existe.
+                    "nickname": (nomes.get(str(m["player_id"])) or {}).get("nickname"),
                     "is_captain": str(m["player_id"]) == str(equipe.get("captain_player_id")),
                     "status": (tp_por_jogador.get(str(m["player_id"])) or {}).get("status"),
                     "table_number": (mesa_e_posicao.get(str(m["player_id"])) or {}).get("table_number"),

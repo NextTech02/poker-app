@@ -4,7 +4,7 @@ from uuid import UUID
 from fastapi import APIRouter
 
 from app.models.prize_allocation import BroadcastPrizes
-from app.models.public_tv import PublicSeating, PublicTvExtras
+from app.models.public_tv import PublicSeating, PublicTeamBoard, PublicTvExtras
 from app.services.prize_allocation_service import PrizeAllocationService
 from app.services.public_tv_service import PublicTvService
 from app.services.tournament_day_service import TournamentDayService
@@ -48,6 +48,17 @@ def get_tv_seating(code: str):
     credencial, como no relógio."""
     try:
         return PublicTvService.get_seating(code)
+    except ValueError as e:
+        raise da_excecao(e, "codigo_de_tv_invalido", status=404)
+
+
+@router.get("/tv/{code}/teams", response_model=PublicTeamBoard)
+def get_tv_teams(code: str):
+    """PONTUAÇÃO POR EQUIPES (torneio por equipes) para uma TV do salão:
+    ranking da Fase 1 com os integrantes. Sem login; o código é a credencial.
+    Código de torneio comum → 409 `torneio_nao_e_por_equipes`."""
+    try:
+        return PublicTvService.get_team_board(code)
     except ValueError as e:
         raise da_excecao(e, "codigo_de_tv_invalido", status=404)
 

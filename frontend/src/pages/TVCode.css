@@ -94,6 +94,11 @@
   cursor: pointer;
 }
 
+/* Número ímpar de telas: a última ocupa a linha inteira (o nome não quebra). */
+.tv-code__screen:last-child:nth-child(odd) {
+  grid-column: 1 / -1;
+}
+
 .tv-code__screen.is-on {
   color: var(--text-primary, #e0eaf4);
   background: rgba(114, 51, 248, 0.22);

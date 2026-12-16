@@ -6,10 +6,16 @@ import './TVCode.css';
 
 /**
  * Página PÚBLICA de acesso ao telão por CÓDIGO (para TVs). A pessoa entra em
- * /tv, escolhe o que a TV vai mostrar — o relógio de blinds ou o quadro de
- * mesas e assentos — e digita o código do dia. Também aceita /tv/:code, que
- * vai direto para os blinds (e /tv/:code/mesas, direto para as mesas).
+ * /tv, escolhe o que a TV vai mostrar — o relógio de blinds, o quadro de
+ * mesas e assentos ou a pontuação por equipes — e digita o código do dia.
+ * Também aceita /tv/:code, que vai direto para os blinds (e /tv/:code/mesas
+ * ou /tv/:code/equipes, direto para as outras telas).
  */
+const TITULOS = {
+  blinds: ['tv.title', 'Tela de Blinds'],
+  mesas: ['tv.seatingTitle', 'Mesas e assentos'],
+  equipes: ['tv.teamsTitle', 'Pontuação por equipes'],
+};
 const TVCode = () => {
   const { t } = useTranslation();
   const { code: codeParam } = useParams();
@@ -17,7 +23,8 @@ const TVCode = () => {
   const [code, setCode] = useState('');
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
-  // O que esta TV mostra: 'blinds' (relógio) ou 'mesas' (quem senta onde).
+  // O que esta TV mostra: 'blinds' (relógio), 'mesas' (quem senta onde) ou
+  // 'equipes' (pontuação do torneio por equipes).
   const [tela, setTela] = useState('blinds');
 
   const resolve = useCallback(async (value, destino = 'blinds') => {
@@ -30,8 +37,8 @@ const TVCode = () => {
       const res = await api.get(`/public/tv/${encodeURIComponent(c)}`, { _public: true });
       const dayId = res.data?.day_id;
       const tId = res.data?.tournament_id;
-      if (dayId && destino === 'mesas') {
-        navigate(`/tv/${encodeURIComponent(c)}/mesas`, { replace: true });
+      if (dayId && (destino === 'mesas' || destino === 'equipes')) {
+        navigate(`/tv/${encodeURIComponent(c)}/${destino}`, { replace: true });
       } else if (dayId) {
         navigate(`/broadcast/${dayId}`, { replace: true });
       } else if (tId) {
@@ -63,14 +70,13 @@ const TVCode = () => {
   return (
     <div className="tv-code">
       <div className="tv-code__card">
-        <h1 className="tv-code__title">
-          {tela === 'mesas' ? t('tv.seatingTitle', 'Mesas e assentos') : t('tv.title', 'Tela de Blinds')}
-        </h1>
+        <h1 className="tv-code__title">{t(...TITULOS[tela])}</h1>
         <p className="tv-code__subtitle">{t('tv.subtitle', 'Digite o código do torneio informado pelo sistema')}</p>
         <div className="tv-code__screens" role="radiogroup" aria-label={t('tv.screenLabel', 'O que mostrar nesta TV')}>
           {[
             ['blinds', t('tv.screenBlinds', 'Blinds')],
             ['mesas', t('tv.screenSeating', 'Mesas e assentos')],
+            ['equipes', t('tv.screenTeams', 'Pontuação por equipes')],
           ].map(([valor, rotulo]) => (
             <button
               key={valor}
