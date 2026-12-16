@@ -197,6 +197,27 @@ mão é preservada. Padrões em `components/broadcast/tvDefaults.js`.
 Também corrigido: `broadcast_show_reentries` faltava nos modelos do backend
 (o PATCH descartava e o GET nunca devolvia).
 
+## Pontuação por equipes na TV (dez/2026, pedido do NSOP)
+
+Terceira tela do mesmo código do dia: em `/tv` a pessoa escolhe **Blinds**,
+**Mesas e assentos** ou **Pontuação por equipes**, e digita o código. Link
+direto: `/tv/<código>/equipes`. Na página do torneio, o quadro do código mostra
+o botão "Abrir pontuação por equipes" só em torneio por equipes.
+
+- Rota pública `GET /public/tv/{code}/teams` (`PublicTvService.get_team_board`,
+  cache de 10 s para várias TVs): a MESMA conta da tela de Equipes
+  (`TeamService.fase1_resumo`) — ranking da Fase 1, soma da equipe, pontos de
+  cada integrante, mesas em jogo e se o resultado já foi oficializado.
+- O código de qualquer dia do torneio serve (o da final mostra os pontos da
+  Fase 1, com o fundo/cores do dia do código). Torneio comum → 409
+  `torneio_nao_e_por_equipes`; código errado → 404.
+- Sem ids nem documento na resposta; o integrante aparece pelo apelido, se
+  tiver. Antes da 1ª eliminação a TV não mostra posição nem empate.
+- Layout (`pages/TvEquipes.js` + CSS, reaproveita o cabeçalho `.tvm-*` de
+  Mesas e assentos): até 5 cartões por coluna e 2 colunas (10 por página, as
+  páginas alternam a cada 12 s); atualiza a cada 20 s. Dentro do corte da final
+  = filete e medalha na cor de destaque. Sem migration.
+
 ## Arquivos
 
 - `frontend/src/components/broadcast/` — `TvStage`, `TvScreen` (+ CSS),

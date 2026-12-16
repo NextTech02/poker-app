@@ -1,0 +1,206 @@
+/* ============================================================================
+   Telão de PONTUAÇÃO POR EQUIPES (/tv/<código>/equipes)
+   Cabeçalho, fundo e avisos vêm de TvMesas.css (.tvm-*): as duas telas do
+   salão ficam com a mesma cara. Todos os px são do PALCO de 1920×1080.
+   Até 5 cartões por coluna e 2 colunas; acima disso o telão alterna páginas
+   (com 6, a segunda linha de integrantes não cabia no cartão).
+   Navegador velho da TV: nada de `gap` em FLEX (só em grid) nem min()/clamp().
+   ========================================================================== */
+
+.tve-grid {
+  display: grid;
+  grid-column-gap: 40px;
+  column-gap: 40px;
+  min-height: 0;
+}
+
+.tve-col {
+  display: grid;
+  grid-template-rows: repeat(5, minmax(0, 1fr));
+  grid-row-gap: 10px;
+  row-gap: 10px;
+  min-height: 0;
+  min-width: 0;
+}
+
+/* Uma coluna só (até 5 equipes): larga, com os 4 integrantes numa linha. */
+.tve--1col .tve-grid {
+  width: 1560px;
+  max-width: 100%;
+  justify-self: center;
+}
+
+.tve-card {
+  display: grid;
+  grid-template-columns: 64px minmax(0, 1fr) auto;
+  grid-template-rows: auto minmax(0, 1fr);
+  grid-column-gap: 18px;
+  column-gap: 18px;
+  grid-row-gap: 6px;
+  row-gap: 6px;
+  align-items: center;
+  min-height: 0;
+  overflow: hidden;
+  padding: 10px 20px 10px 14px;
+  border-left: 6px solid transparent;
+  border-radius: 6px;
+  background: rgba(255, 255, 255, 0.05);
+}
+
+/* Dentro do corte da final: filete e medalha na cor de destaque. */
+.tve-card--final {
+  border-left-color: var(--tvm-accent);
+  background: rgba(255, 255, 255, 0.09);
+}
+
+.tve-rank {
+  grid-row: 1 / span 2;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 64px;
+  height: 64px;
+  border: 2px solid rgba(255, 255, 255, 0.35);
+  border-radius: 50%;
+  font-family: var(--font-display, 'Sora', 'Segoe UI', system-ui, sans-serif);
+  font-size: 30px;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+}
+
+.tve-card--final .tve-rank {
+  border-color: var(--tvm-accent);
+  background: var(--tvm-accent);
+  color: #0b1020;
+}
+
+.tve-name {
+  min-width: 0;
+  font-size: 34px;
+  font-weight: 700;
+  line-height: 1.1;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.tve-tie {
+  display: inline-block;
+  margin-left: 14px;
+  padding: 2px 10px;
+  border: 1px solid var(--tvm-accent);
+  border-radius: 4px;
+  font-size: 16px;
+  font-weight: 700;
+  letter-spacing: 0.1em;
+  vertical-align: middle;
+  color: var(--tvm-accent);
+}
+
+.tve-points {
+  font-family: var(--font-display, 'Sora', 'Segoe UI', system-ui, sans-serif);
+  font-size: 46px;
+  font-weight: 800;
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+  white-space: nowrap;
+  color: var(--tvm-accent);
+}
+
+.tve-points-unit {
+  margin-left: 8px;
+  font-size: 18px;
+  font-weight: 700;
+  letter-spacing: 0.1em;
+  color: rgba(255, 255, 255, 0.6);
+}
+
+.tve-members {
+  grid-column: 2 / span 2;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-column-gap: 28px;
+  column-gap: 28px;
+  grid-row-gap: 2px;
+  row-gap: 2px;
+  align-self: start;
+  min-width: 0;
+  font-size: 24px;
+}
+
+.tve--1col .tve-members {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+}
+
+/* Grid (não flex): o espaço entre selo, nome e pontos sobrevive na TV velha. */
+.tve-member {
+  display: grid;
+  grid-template-columns: 28px minmax(0, 1fr) auto;
+  grid-column-gap: 10px;
+  column-gap: 10px;
+  align-items: center;
+  min-width: 0;
+  line-height: 34px;
+  color: rgba(255, 255, 255, 0.88);
+}
+
+.tve-captain {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  background: var(--tvm-accent);
+  font-size: 15px;
+  font-weight: 800;
+  line-height: 1;
+  color: #0b1020;
+}
+
+.tve-member-name {
+  min-width: 0;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.tve-member-pts {
+  font-family: var(--font-display, 'Sora', 'Segoe UI', system-ui, sans-serif);
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  color: #ffffff;
+}
+
+.tve-member--playing .tve-member-pts {
+  font-family: inherit;
+  font-size: 20px;
+  font-weight: 400;
+  font-style: italic;
+  color: rgba(255, 255, 255, 0.55);
+}
+
+/* ── Cabeçalho: situação e legenda do corte ───────────────────────────── */
+.tve-official {
+  font-size: 24px;
+  font-weight: 700;
+  letter-spacing: 0.1em;
+  color: var(--tvm-accent);
+}
+
+.tve-legend {
+  font-size: 22px;
+  color: rgba(255, 255, 255, 0.75);
+}
+
+.tve-legend-mark {
+  display: inline-block;
+  width: 18px;
+  height: 18px;
+  margin-right: 10px;
+  border-radius: 3px;
+  vertical-align: -2px;
+  background: var(--tvm-accent);
+}

@@ -434,6 +434,101 @@ class TestFinal:
         assert e.value.code == "avancar_equipes_pela_tela_de_equipes"
 
 
+# ── Placar das equipes na TV (pedido do NSOP) ───────────────────────────────
+class TestPlacarNaTv:
+    """`/tv/<código>/equipes`: a TV do salão, sem login, mostra a pontuação de
+    cada equipe com os integrantes — a MESMA conta da tela de Equipes."""
+
+    @pytest.fixture
+    def tv(self, cenario, monkeypatch):
+        def montar(torneio=None):
+            fake = cenario(torneio=torneio, tabelas={
+                "tournament_days": [
+                    _dia(F1, "qualifying", 1, day_name="Fase 1 — Puntos por mesa", broadcast_code="EQP123",
+                         organization_id=ORG),
+                    _dia(FINAL, "final", 2, day_name="Final", broadcast_code="FIN456", organization_id=ORG),
+                ],
+                "app_settings": [{"id": 1, "organization_id": ORG, "currency": "PEN", "language": "es-ES"}],
+            })
+            from app.services.module_service import ModuleService
+            monkeypatch.setattr(ModuleService, "org_name", staticmethod(lambda org: "NSOP" if org == ORG else None))
+            return fake
+        return montar
+
+    def test_ranking_com_integrantes_mesa_e_pontos(self, tv):
+        fake = tv()
+        _jogar_mesa_1(fake)
+        board = PublicTvService.get_team_board(" eqp123 ")   # código digitado de qualquer jeito
+        assert [(t.rank, t.name, t.points, t.qualified) for t in board.teams] == [
+            (1, "Equipo A", 15.0, True), (2, "Equipo B", 10.0, True), (3, "Equipo C", 5.0, False)]
+        a = board.teams[0]
+        assert [(m.name, m.is_captain, m.table_number, m.points, m.playing) for m in a.members] == [
+            ("Jogador A1", True, 1, 15.0, False),
+            ("Jogador A2", False, 2, None, True),
+            ("Jogador A3", False, 3, None, True),
+            ("Jogador A4", False, 4, None, True),
+        ]
+        assert board.tables_in_play == 3 and board.finalists == 2 and not board.official
+        assert (board.tournament_name, board.stage_name) == ("Torneo por equipos", "Fase 1 — Puntos por mesa")
+        assert (board.organization_name, board.language, board.day_id) == ("NSOP", "es-ES", F1)
+
+    def test_rota_aberta_nao_leva_ids_nem_documento(self, tv):
+        from fastapi.testclient import TestClient
+        from app.main import app
+        fake = tv()
+        _jogar_mesa_1(fake)
+        r = TestClient(app).get("/public/tv/EQP123/teams")
+        assert r.status_code == 200
+        corpo = r.text
+        assert "Equipo A" in corpo
+        for proibido in ("tp-", "team-", "player_id", "team_id", "document", "verified"):
+            assert proibido not in corpo
+
+    def test_codigo_da_final_mostra_os_pontos_da_fase1(self, tv):
+        fake = tv()
+        _jogar_mesa_1(fake)
+        board = PublicTvService.get_team_board("FIN456")
+        assert board.day_id == FINAL                       # fundo e cores: o telão do dia do código
+        assert board.stage_name == "Fase 1 — Puntos por mesa"
+        assert board.teams[0].name == "Equipo A" and board.teams[0].points == 15.0
+
+    def test_antes_da_primeira_eliminacao_ninguem_esta_classificado(self, tv):
+        tv()
+        board = PublicTvService.get_team_board("EQP123")
+        assert len(board.teams) == 3
+        assert not any(t.qualified for t in board.teams)
+        assert all(t.points == 0 for t in board.teams)
+
+    def test_apelido_no_lugar_do_nome(self, tv):
+        fake = tv()
+        next(p for p in fake.store["players"] if p["id"] == "a2")["nickname"] = "Tiburón"
+        board = PublicTvService.get_team_board("EQP123")
+        equipe_a = next(t for t in board.teams if t.name == "Equipo A")
+        assert [m.name for m in equipe_a.members][:2] == ["Jogador A1", "Tiburón"]
+
+    def test_oficializada_vale_a_foto(self, tv):
+        fake = tv()
+        _oficializada(fake)
+        TPS.uneliminate_player("tp-c1")
+        board = PublicTvService.get_team_board("EQP123")
+        assert board.official
+        assert [(t.rank, t.name, t.points) for t in board.teams][2] == (3, "Equipo C", 5.0)
+
+    def test_torneio_comum_e_recusado_com_codigo(self, tv):
+        tv(torneio=_torneio(team_mode=False))
+        with pytest.raises(ErroDeNegocio) as e:
+            PublicTvService.get_team_board("EQP123")
+        assert e.value.code == "torneio_nao_e_por_equipes"
+
+    def test_codigo_invalido_e_404(self, tv):
+        from fastapi.testclient import TestClient
+        from app.main import app
+        tv()
+        r = TestClient(app).get("/public/tv/NAOEXISTE/teams")
+        assert r.status_code == 404
+        assert r.json()["detail"]["code"] == "codigo_de_tv_invalido"
+
+
 # ── Cobrança por equipe ─────────────────────────────────────────────────────
 def _meio(por_equipe=True, valor=1000.03, **extra):
     return {"id": "bt-eq", "tournament_id": TOUR, "name": "Equipo", "category": "buy_in", "amount": valor,

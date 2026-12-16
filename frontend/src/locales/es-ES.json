@@ -2345,9 +2345,14 @@
     "screenLabel": "Qué mostrar en esta TV",
     "screenBlinds": "Blinds",
     "screenSeating": "Mesas y asientos",
+    "screenTeams": "Puntuación por equipos",
+    "teamsTitle": "Puntuación por equipos",
+    "openTeams": "Abrir puntuación por equipos",
+    "notTeamTournament": "Este torneo no es por equipos. Elige otra pantalla.",
     "backToCode": "Ingresar otro código",
     "openSeating": "Abrir mesas y asientos",
-    "seatingInstruction": "Para el cuadro de mesas y asientos, elige “Mesas y asientos” en la TV antes de ingresar el código."
+    "seatingInstruction": "Para el cuadro de mesas y asientos, elige “Mesas y asientos” en la TV antes de ingresar el código.",
+    "teamsInstruction": "Para la puntuación de los equipos, elige “Puntuación por equipos” en la TV antes de ingresar el código."
   },
   "notFound": {
     "title": "Página no encontrada",

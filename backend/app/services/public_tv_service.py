@@ -18,12 +18,16 @@ from app.database.supabase_client import supabase_admin
 from app.models.public_tv import (
     PublicSeat,
     PublicSeating,
+    PublicTeam,
+    PublicTeamBoard,
+    PublicTeamMember,
     PublicTvBuyType,
     PublicTvExtras,
     PublicTvPrize,
 )
 from app.services.module_service import ModuleService
 from app.services.prize_allocation_service import PrizeAllocationService
+from app.services.team_service import TeamService
 from app.services.transaction_filters import entradas_da_venda, ler_transacoes_ativas
 from app.utils.cache_curto import CacheCurto
 from app.utils.erros import ErroDeNegocio
@@ -40,6 +44,10 @@ IDIOMA_PADRAO = "pt-BR"
 # 20 s. A validade é o atraso máximo a mais que o telão pode mostrar.
 _extras_do_dia = CacheCurto(validade_s=15)
 _quadro_de_mesas = CacheCurto(validade_s=10)
+# Placar das equipes: a conta da Fase 1 lê equipes, resultados, mesas e
+# assentos (~8 consultas); várias TVs a cada 20 s dividem uma leitura.
+_placar_de_equipes = CacheCurto(validade_s=10)
+_VIVOS = ("registered", "active")
 # Moeda e idioma do clube quase nunca mudam.
 _ajustes_do_clube = CacheCurto(validade_s=60)
 
@@ -108,7 +116,8 @@ class PublicTvService:
         return _quadro_de_mesas.obter(code, lambda: PublicTvService._montar_quadro(code))
 
     @staticmethod
-    def _montar_quadro(code: str) -> PublicSeating:
+    def _dia_do_codigo(code: str) -> dict:
+        """O dia dono do código de TV, ou 404 sem dizer mais nada."""
         dias = []
         if code:
             dias = (
@@ -122,7 +131,11 @@ class PublicTvService:
             )
         if not dias:
             raise ErroDeNegocio("codigo_de_tv_invalido", "Código inválido", status=404)
-        dia = dias[0]
+        return dias[0]
+
+    @staticmethod
+    def _montar_quadro(code: str) -> PublicSeating:
+        dia = PublicTvService._dia_do_codigo(code)
         day_id = str(dia["id"])
         org_id = dia.get("organization_id")
 
@@ -163,6 +176,88 @@ class PublicTvService:
             organization_name=ModuleService.org_name(org_id),
             language=PublicTvService._org_settings(org_id)["language"],
             seats=assentos,
+        )
+
+    @staticmethod
+    def get_team_board(code: str) -> PublicTeamBoard:
+        """PONTUAÇÃO POR EQUIPES do torneio do código (pedido do NSOP): cada
+        equipe com a soma dos pontos da Fase 1 e os integrantes com mesa e
+        pontos, na ordem do ranking. Vale o código de QUALQUER dia do torneio
+        (Fase 1 ou final); os pontos são sempre os da Fase 1.
+
+        A conta é a mesma da tela de Equipes (`TeamService.fase1_resumo`):
+        em `/public/*` o `supabase` roda com a chave de serviço, então a TV
+        anônima vê o mesmo ranking que a direção.
+        """
+        code = (code or "").strip().upper()
+        return _placar_de_equipes.obter(code, lambda: PublicTvService._montar_placar(code))
+
+    @staticmethod
+    def _montar_placar(code: str) -> PublicTeamBoard:
+        dia = PublicTvService._dia_do_codigo(code)
+        org_id = dia.get("organization_id")
+        torneio = (
+            supabase_admin.table("tournaments").select("id, name, team_mode")
+            .eq("id", dia.get("tournament_id")).limit(1).execute().data
+            or [{}]
+        )[0]
+        if not torneio.get("team_mode"):
+            raise ErroDeNegocio(
+                "torneio_nao_e_por_equipes", "Este torneio não é por equipes.", status=409,
+            )
+        resumo = TeamService.fase1_resumo(str(torneio["id"]))
+
+        # Nome do dia da Fase 1 (de onde saem os pontos); com o código da
+        # final, é outro dia.
+        fase1_id = resumo.get("day_id")
+        if fase1_id and str(fase1_id) != str(dia["id"]):
+            etapa = (
+                supabase_admin.table("tournament_days").select("day_name")
+                .eq("id", str(fase1_id)).limit(1).execute().data
+                or [{}]
+            )[0].get("day_name")
+        else:
+            etapa = dia.get("day_name")
+
+        ranking = resumo.get("ranking") or []
+        finalistas = resumo.get("finalists")
+        # Antes da primeira eliminação todas empatam em 0 e "1º": ninguém está
+        # classificado ainda.
+        algum_ponto = any(float(l.get("points") or 0) > 0 for l in ranking)
+
+        def integrante(m: dict) -> PublicTeamMember:
+            nome = (m.get("nickname") or "").strip() or (m.get("name") or "").strip() or "—"
+            pontos = m.get("points")
+            return PublicTeamMember(
+                name=nome,
+                is_captain=bool(m.get("is_captain")),
+                table_number=m.get("table_number"),
+                points=None if pontos is None else float(pontos),
+                playing=pontos is None and m.get("status") in _VIVOS,
+            )
+
+        equipes = []
+        for linha in ranking:
+            rank = linha.get("rank")
+            equipes.append(PublicTeam(
+                rank=rank,
+                name=(linha.get("name") or "").strip() or "—",
+                points=float(linha.get("points") or 0),
+                tied=bool(linha.get("tied")),
+                qualified=bool(algum_ponto and finalistas and rank is not None and rank <= int(finalistas)),
+                members=[integrante(m) for m in linha.get("members") or []],
+            ))
+
+        return PublicTeamBoard(
+            day_id=str(dia["id"]),
+            tournament_name=torneio.get("name"),
+            stage_name=etapa,
+            organization_name=ModuleService.org_name(org_id),
+            language=PublicTvService._org_settings(org_id)["language"],
+            official=bool(resumo.get("official")),
+            finalists=finalistas,
+            tables_in_play=len(resumo.get("tables_in_play") or []),
+            teams=equipes,
         )
 
     @staticmethod

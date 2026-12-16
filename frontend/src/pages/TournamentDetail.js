@@ -599,9 +599,20 @@ const TournamentDetail = () => {
           <Button size="small" variant="secondary" onClick={() => navigate(`/tv/${dayTvCodes[day.id]}/mesas`)}>
             {t('tv.openSeating', 'Abrir mesas e assentos')}
           </Button>
+          {/* Por equipes, o mesmo código abre também o placar das equipes. */}
+          {porEquipes && (
+            <Button size="small" variant="secondary" onClick={() => navigate(`/tv/${dayTvCodes[day.id]}/equipes`)}>
+              {t('tv.openTeams', 'Abrir pontuação por equipes')}
+            </Button>
+          )}
           <span style={{ color: '#9ca3af', flexBasis: '100%' }}>
             {t('tv.seatingInstruction', 'Para o quadro de mesas e assentos, escolha “Mesas e assentos” na TV antes de digitar o código.')}
           </span>
+          {porEquipes && (
+            <span style={{ color: '#9ca3af', flexBasis: '100%' }}>
+              {t('tv.teamsInstruction', 'Para a pontuação das equipes, escolha “Pontuação por equipes” na TV antes de digitar o código.')}
+            </span>
+          )}
         </div>
       )}
 
