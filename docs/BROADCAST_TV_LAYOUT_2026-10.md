@@ -132,6 +132,20 @@ com os tiles longe do canto. A prévia (`fit="width"`) continua 1920×1080.
   exibição" logo abaixo do campo do nome nas Configurações, `--tv-title`),
   multiplicado pela fonte geral.
   Migração `database_migration_broadcast_title_size.sql`.
+- **Animação do nome** (pedido de cliente, 2026-12): seletor "Animação do
+  nome" logo abaixo do tamanho do nome nas Configurações, com efeito na
+  prévia. `broadcast_title_animation`: `none` (padrão, nada muda para quem
+  já usa), `shine` (um brilho percorre as letras, ciclo de 6 s), `wave` (as
+  letras sobem em onda, 5 s) e `glow` (o nome inteiro pulsa com halo,
+  3,2 s). Vale para o nome do torneio + dia e para o nome de exibição.
+  "Brilho" e "onda" separam o texto em letras (`.tv-title-letter`, atraso
+  inline por letra, o dia continua a contagem do torneio). Pela regra do
+  navegador velho: só `text-shadow` com `currentColor`, `transform` e
+  `animation-delay` — nada de `background-clip: text`/máscara (se falhar, o
+  nome some) nem `var()` dentro de `@keyframes`. Valor desconhecido vira
+  `none` (`titleAnimationOf`). Migração
+  `database_migration_broadcast_title_animation.sql` (aditiva; sem ela o
+  backend lê `none` e o PATCH descarta o campo).
 - **Telão se recarrega sozinho depois de um deploy**
   (`hooks/useReloadOnNewBuild.js`): a TV fica dias aberta e só busca dados;
   o código era o de quando a página abriu (o cliente viu o título

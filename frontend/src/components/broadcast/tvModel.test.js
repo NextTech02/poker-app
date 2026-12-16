@@ -268,6 +268,16 @@ describe('buildTvSettings', () => {
     expect(buildTvSettings({ broadcast_title_size: 180 }).titleScale).toBe(1.8);
   });
 
+  it('animação do nome: parada por padrão, só os quatro valores conhecidos', () => {
+    expect(buildTvSettings({}).titleAnimation).toBe('none');
+    expect(buildTvSettings({ broadcast_title_animation: null }).titleAnimation).toBe('none');
+    ['none', 'shine', 'wave', 'glow'].forEach((v) => {
+      expect(buildTvSettings({ broadcast_title_animation: v }).titleAnimation).toBe(v);
+    });
+    // Valor estranho (banco mexido à mão, versão futura) não vira classe CSS.
+    expect(buildTvSettings({ broadcast_title_animation: 'blink' }).titleAnimation).toBe('none');
+  });
+
   it('fundo, escurecimento e layout dos prêmios', () => {
     const s = buildTvSettings({ broadcast_bg_image_url: 'preset:navy', broadcast_bg_overlay: 0, broadcast_prizes_layout: 'sidebar' });
     expect(s.bgValue).toBe('preset:navy');

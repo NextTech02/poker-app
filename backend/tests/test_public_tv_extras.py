@@ -349,6 +349,24 @@ class TestModeloDoDia:
         with pytest.raises(ValidationError):
             TournamentDayUpdate(broadcast_title_size=400)
 
+    def test_animacao_do_nome_nasce_sem_animacao_e_so_aceita_as_quatro(self):
+        """Elemento novo: sem animação até o diretor escolher. A linha antiga
+        (sem a coluna) e um NULL no banco continuam lendo; a criação do dia
+        não depende da coluna existir."""
+        from pydantic import ValidationError
+        from app.models.tournament_day import TournamentDayCreate, TournamentDayUpdate
+        assert TournamentDay(**self._linha()).broadcast_title_animation == "none"
+        assert TournamentDay(**self._linha(broadcast_title_animation=None)).broadcast_title_animation is None
+        assert TournamentDay(**self._linha(broadcast_title_animation="wave")).broadcast_title_animation == "wave"
+        dados = TournamentDayCreate(tournament_id=TOUR, day_name="Dia 1",
+                                    buy_in=100, max_players=200).model_dump()
+        assert "broadcast_title_animation" not in dados
+        for estilo in ("none", "shine", "wave", "glow"):
+            patch = TournamentDayUpdate(broadcast_title_animation=estilo).model_dump(exclude_unset=True)
+            assert patch == {"broadcast_title_animation": estilo}
+        with pytest.raises(ValidationError):
+            TournamentDayUpdate(broadcast_title_animation="blink")
+
     def test_ajuste_da_divulgacao_so_aceita_contain_ou_cover(self):
         from pydantic import ValidationError
         from app.models.tournament_day import TournamentDayUpdate

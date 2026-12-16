@@ -687,3 +687,40 @@ describe('tamanho do título', () => {
     expect(enviado().broadcast_title_size).toBe(180);
   });
 });
+
+describe('animação do nome', () => {
+  const tituloDaPrevia = () => document.querySelector('.bs-preview-stage .tv-title-text');
+
+  it('nasce sem animação e vai no payload', async () => {
+    await montar();
+    expect(document.querySelector('#title-animation')).toHaveValue('none');
+    expect(tituloDaPrevia().className).toBe('tv-title-text');
+    await salvar();
+    await waitFor(() => expect(api.patch).toHaveBeenCalled());
+    expect(enviado().broadcast_title_animation).toBe('none');
+  });
+
+  it('a escolha aparece na hora na prévia e vai no payload', async () => {
+    await montar();
+    await userEvent.selectOptions(document.querySelector('#title-animation'), 'shine');
+    expect(tituloDaPrevia()).toHaveClass('tv-title-text--shine');
+    expect(document.querySelectorAll('.bs-preview-stage .tv-title-letter').length).toBeGreaterThan(0);
+    await salvar();
+    await waitFor(() => expect(api.patch).toHaveBeenCalled());
+    expect(enviado().broadcast_title_animation).toBe('shine');
+  });
+
+  it('o valor salvo do dia volta selecionado e na prévia', async () => {
+    await montar({ dia: { ...DIA, broadcast_title_animation: 'glow' } });
+    expect(document.querySelector('#title-animation')).toHaveValue('glow');
+    expect(tituloDaPrevia()).toHaveClass('tv-title-text--glow');
+  });
+
+  it('valor desconhecido no dia vira "sem animação" (não manda lixo de volta)', async () => {
+    await montar({ dia: { ...DIA, broadcast_title_animation: 'blink' } });
+    expect(document.querySelector('#title-animation')).toHaveValue('none');
+    await salvar();
+    await waitFor(() => expect(api.patch).toHaveBeenCalled());
+    expect(enviado().broadcast_title_animation).toBe('none');
+  });
+});

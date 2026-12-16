@@ -29,6 +29,8 @@ export const TV_DEFAULT_SETTINGS = {
   broadcast_font_size: 100,
   // Título em separado (%), multiplicado pela fonte geral.
   broadcast_title_size: 100,
+  // Animação do nome (ver TV_TITLE_ANIMATIONS): elemento novo, nasce parado.
+  broadcast_title_animation: 'none',
   broadcast_prize_size: 100,
   broadcast_prizepool_label_color: TV_LABEL,
   broadcast_prizepool_value_color: TV_ACCENT,
@@ -97,6 +99,16 @@ export const TV_DEFAULT_SETTINGS = {
   broadcast_break_value_color: TV_ACCENT,
   broadcast_break_title_color: TV_ACCENT,
 };
+
+/**
+ * Animações do nome no cabeçalho (pedido de cliente, 2026-12). Mesmos valores
+ * do CHECK da coluna `broadcast_title_animation`:
+ * - none:  parado (padrão);
+ * - shine: um brilho percorre as letras, da esquerda para a direita;
+ * - wave:  as letras sobem uma depois da outra;
+ * - glow:  o nome inteiro pulsa com um halo da própria cor.
+ */
+export const TV_TITLE_ANIMATIONS = ['none', 'shine', 'wave', 'glow'];
 
 // Colunas de cor: `||` no fallback (string vazia = padrão), nunca `??`.
 export const TV_COLOR_KEYS = Object.keys(TV_DEFAULT_SETTINGS).filter((k) => k.endsWith('_color'));
